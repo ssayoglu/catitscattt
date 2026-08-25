@@ -7,7 +7,7 @@ Mac'inizin ekranında serbestçe dolaşan, mırlayan, kod yazan ve size eşlik e
 Terminali açın ve aşağıdaki kodu yapıştırıp **Enter**'a basın. Uygulama otomatik olarak inip kurulacaktır:
 
 ```bash
-curl -sL https://raw.githubusercontent.com/serkansayoglu/DesktopCat/main/remote_install.sh | bash
+curl -sL https://raw.githubusercontent.com/ssayoglu/catitscattt/main/remote_install.sh | bash
 ```
 
 ---

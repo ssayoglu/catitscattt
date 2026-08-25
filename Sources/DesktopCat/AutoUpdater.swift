@@ -6,7 +6,7 @@ final class AutoUpdater {
     static let shared = AutoUpdater()
     
     // GitHub repo adresi (Kullanıcı kendi reposunu buraya girmelidir)
-    private let repoAPIURL = "https://api.github.com/repos/serkansayoglu/DesktopCat/releases/latest"
+    private let repoAPIURL = "https://api.github.com/repos/ssayoglu/catitscattt/releases/latest"
     
     func checkForUpdates(manual: Bool = false) {
         guard let url = URL(string: repoAPIURL) else { return }

@@ -7,7 +7,7 @@ cd "$TMP_DIR"
 
 # Repoyu klonla
 echo "📥 GitHub'dan dosyalar çekiliyor..."
-git clone https://github.com/serkansayoglu/DesktopCat.git .
+git clone https://github.com/ssayoglu/catitscattt.git .
 
 if [ ! -f "build.sh" ]; then
     echo "❌ Hata: GitHub deposuna ulaşılamadı. Lütfen deponun Public (Herkese Açık) olduğundan emin olun."
