@@ -1,0 +1,6 @@
+.build/
+.swiftpm/
+DesktopCat.app
+*.pbxproj
+*.xcworkspace
+xcuserdata/
