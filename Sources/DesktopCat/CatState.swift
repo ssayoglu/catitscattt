@@ -48,15 +48,10 @@ enum CatState: String, CaseIterable {
         }
     }
     
-    /// Yalnızca uyanıkken yapılan otonom eylemler (gezinme, topla oynama, yalanma, uzanma)
-    static func randomAwakeAutonomousState(canWalk: Bool) -> CatState {
-        if canWalk {
-            // Yürüme olasılığı biraz daha yüksek olsun ki kedi masaüstünde canlı gezinsin
-            let weighted: [CatState] = [.walking, .walking, .playing, .grooming, .lyingDown]
-            return weighted.randomElement() ?? .walking
-        } else {
-            let stationary: [CatState] = [.playing, .grooming, .lyingDown]
-            return stationary.randomElement() ?? .playing
-        }
+    /// Yalnızca uyanıkken yerinde yapılan otonom eylemler (topla oynama, yalanma, uzanma)
+    /// Not: Yürüme ayrı kurallarla tetiklenir (mouse 1 dk hareketsizse imlece gitme + günde 1 kez rastgele konum).
+    static func randomAwakeAutonomousState() -> CatState {
+        let stationary: [CatState] = [.playing, .grooming, .lyingDown]
+        return stationary.randomElement() ?? .playing
     }
 }

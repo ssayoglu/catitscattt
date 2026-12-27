@@ -67,9 +67,15 @@ final class CatViewModel: ObservableObject {
     
     private var lastInteraction: Date = Date()
     private var lastUserAttention: Date = Date()
-    private var nextBehaviorDelay: TimeInterval = 3.5 // Açılışta kısa süre sonra canlansın
+    private var nextBehaviorDelay: TimeInterval = 5.0
     private var frameIndex: Int = 0
     private var transitionToken: UUID = UUID()
+    
+    // Mouse hareketsizlik takibi (1 dk hareketsiz kalınca imlece doğru yürüme)
+    private var lastMousePosition: NSPoint = NSEvent.mouseLocation
+    private var lastMouseMoveDate: Date = Date()
+    private var hasWalkedToIdleMouse: Bool = false
+    private let mouseIdleWalkThreshold: TimeInterval = 60.0
     
     // Yürüme hedefi ve yumuşak hızlanma/yavaşlama
     private var walkTargetOrigin: NSPoint?
@@ -148,8 +154,28 @@ final class CatViewModel: ObservableObject {
         
         behaviorTimer = makeTimer(interval: 1.0, repeats: true) { [weak self] _ in
             guard let self = self else { return }
+            
+            // Global mouse hareketini takip et (izin gerektirmez)
+            let currentMouse = NSEvent.mouseLocation
+            if hypot(currentMouse.x - self.lastMousePosition.x, currentMouse.y - self.lastMousePosition.y) > 2.0 {
+                self.lastMousePosition = currentMouse
+                self.lastMouseMoveDate = Date()
+                self.hasWalkedToIdleMouse = false
+            }
+            
             if self.isDragging { return }
             let elapsed = Date().timeIntervalSince(self.lastInteraction)
+            let mouseIdleSeconds = Date().timeIntervalSince(self.lastMouseMoveDate)
+            
+            // 1. Mouse 1 dakika boyunca hareket etmediyse -> mouse imlecine doğru yürü!
+            if self.isWanderingEnabled &&
+               !self.hasWalkedToIdleMouse &&
+               mouseIdleSeconds >= self.mouseIdleWalkThreshold &&
+               (self.state == .idle || self.state == .lyingDown) {
+                self.hasWalkedToIdleMouse = true
+                self.startWalkingTowardMouse(mouseLocation: currentMouse)
+                return
+            }
             
             if self.state == .working && elapsed > 22 {
                 self.transitionToState(.idle, duration: 0)
@@ -158,16 +184,16 @@ final class CatViewModel: ObservableObject {
                 // Uzun süre ilgilenilmediyse günde 1-2 kez canı sıkılıp ekranı tırmalasın!
                 if ignoredSeconds > 240 && self.canAutoScratchToday() && Int.random(in: 0..<180) == 0 {
                     self.triggerScreenScratch(isManual: false)
+                } else if self.isWanderingEnabled && self.canDailyRandomWalkToday() && elapsed > self.nextBehaviorDelay && Int.random(in: 0..<25) == 0 {
+                    // 2. Günde bir kez rastgele bir konuma yürüsün!
+                    self.recordDailyRandomWalkToday()
+                    self.startWalkingToRandomPoint()
                 } else if elapsed > 65 {
                     // Uyumadan önce doğal şekilde önce uzanıp sonra kıvrılsın!
                     self.performSleepSequence(sleepDuration: Double.random(in: 50...95))
                 } else if elapsed > self.nextBehaviorDelay {
-                    let next = CatState.randomAwakeAutonomousState(canWalk: self.isWanderingEnabled)
-                    if next == .walking {
-                        self.startWalkingToRandomPoint()
-                    } else {
-                        self.transitionToState(next, duration: Double.random(in: 7...13))
-                    }
+                    let next = CatState.randomAwakeAutonomousState()
+                    self.transitionToState(next, duration: Double.random(in: 7...13))
                 }
             }
         }
@@ -463,7 +489,15 @@ final class CatViewModel: ObservableObject {
         }
     }
     
-    // MARK: - Desktop Walking (Gerçekçi Masaüstü Gezinmesi)
+    // MARK: - Desktop Walking (İmlece Doğru Yürüme + Günde 1 Kez Rastgele Konum)
+    
+    private func canDailyRandomWalkToday() -> Bool {
+        return UserDefaults.standard.string(forKey: "DesktopCat.randomWalkDate") != todayDateKey()
+    }
+    
+    private func recordDailyRandomWalkToday() {
+        UserDefaults.standard.set(todayDateKey(), forKey: "DesktopCat.randomWalkDate")
+    }
     
     func triggerWalkNow() {
         guard !isDragging else { return }
@@ -476,6 +510,46 @@ final class CatViewModel: ObservableObject {
             return
         }
         startWalkingToRandomPoint()
+    }
+    
+    /// Mouse 1 dakika boyunca hareketsiz kaldığında imlecin hemen yanına doğru yürür.
+    private func startWalkingTowardMouse(mouseLocation: NSPoint) {
+        guard let windowFrame = getWindowFrame?(),
+              let screenFrame = getScreenVisibleFrame?() else { return }
+        
+        let catCenter = NSPoint(x: windowFrame.midX, y: windowFrame.midY)
+        let dxToMouse = mouseLocation.x - catCenter.x
+        let dyToMouse = mouseLocation.y - catCenter.y
+        
+        // Zaten imlecin hemen yanındaysa yürümeye gerek yok; imlece dönüp göz kırpsın
+        if hypot(dxToMouse, dyToMouse) < 95 {
+            let lookDir: CGFloat = (dxToMouse >= 0) ? -1.0 : 1.0
+            if lookDir != facingDirection {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    facingDirection = lookDir
+                }
+            }
+            performBlink(doubleBlink: false)
+            return
+        }
+        
+        // İmlecin tam üstüne oturup hover tetiklememesi için ~85pt yanında dursun
+        let sideOffset: CGFloat = (dxToMouse >= 0) ? -85 : 85
+        let desiredCenterX = mouseLocation.x + sideOffset
+        let desiredCenterY = mouseLocation.y
+        
+        let targetScreenFrame = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) })?.visibleFrame ?? screenFrame
+        let marginX: CGFloat = 12
+        let minX = targetScreenFrame.minX + marginX
+        let maxX = max(minX + 10, targetScreenFrame.maxX - windowFrame.width - marginX)
+        let minY = targetScreenFrame.minY + 10
+        let maxY = max(minY + 10, targetScreenFrame.maxY - windowFrame.height - 10)
+        
+        let targetX = min(max(desiredCenterX - windowFrame.width / 2, minX), maxX)
+        let targetY = min(max(desiredCenterY - windowFrame.height / 2, minY), maxY)
+        let target = NSPoint(x: targetX, y: targetY)
+        
+        startWalking(to: target)
     }
     
     private func startWalkingToRandomPoint() {
@@ -503,16 +577,21 @@ final class CatViewModel: ObservableObject {
             }
         }
         
-        // Doğal yürüyüş: hafif dikey değişimle ekran boyunca gezin
         let deltaY = CGFloat.random(in: -90...90)
         let targetY = min(max(currentOrigin.y + deltaY, minY), maxY)
         let target = NSPoint(x: targetX, y: targetY)
+        
+        startWalking(to: target)
+    }
+    
+    private func startWalking(to target: NSPoint) {
+        guard let currentOrigin = getWindowFrame?().origin else { return }
         let desiredFacing: CGFloat = (target.x >= currentOrigin.x) ? -1.0 : 1.0
         
         let token = UUID()
         transitionToken = token
         
-        // ÖNCE eski animasyonları durdur, SONRA yeni hedefi ve yürüyüşü kur! (Eski bug çözüldü!)
+        // ÖNCE eski animasyonları durdur, SONRA yeni hedefi ve yürüyüşü kur!
         stopAnimations()
         purringCheckTimer?.invalidate()
         stateDurationTimer?.invalidate()
@@ -525,7 +604,6 @@ final class CatViewModel: ObservableObject {
             }
         }
         
-        // Eğer yatıyorsa önce kısa bir kalkış pozu (cat_idle) üzerinden yürüye geçsin
         let prepDelay: TimeInterval
         if state == .lyingDown || state == .sleeping {
             crossBlendToSprite("cat_idle", duration: 0.22)
