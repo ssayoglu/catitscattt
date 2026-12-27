@@ -13,8 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusBarMenu()
         setupWindow()
         
-        // Uygulama açılışında arka planda güncelleme kontrolü yap
-        AutoUpdater.shared.checkForUpdates(manual: false)
+        // Uygulama açılışında ve her 30 dakikada bir arka planda otomatik güncelleme kontrolü yap
+        AutoUpdater.shared.startPeriodicChecks()
     }
     
     // MARK: - Status Bar Menu
@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         
         let menu = NSMenu()
         
-        let titleItem = NSMenuItem(title: "🐱 Masaüstü Kedi (v1.0.0)", action: nil, keyEquivalent: "")
+        let titleItem = NSMenuItem(title: "🐱 Masaüstü Kedi \(AutoUpdater.shared.shortVersionLabel)", action: nil, keyEquivalent: "")
         titleItem.isEnabled = false
         menu.addItem(titleItem)
         menu.addItem(NSMenuItem.separator())
@@ -47,8 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         
         menu.addItem(NSMenuItem.separator())
         
+        // Otomatik Güncelleme
+        let autoUpdateItem = NSMenuItem(title: "Otomatik Güncelleme", action: #selector(toggleAutoUpdate), keyEquivalent: "")
+        autoUpdateItem.state = AutoUpdater.shared.isAutoUpdateEnabled ? .on : .off
+        menu.addItem(autoUpdateItem)
+        
         // Güncelleme Kontrolü
-        menu.addItem(NSMenuItem(title: "Güncellemeleri Kontrol Et...", action: #selector(checkUpdates), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Şimdi Güncellemeleri Kontrol Et...", action: #selector(checkUpdates), keyEquivalent: ""))
         
         // Açılışta Başlat (Launch at Login)
         let launchItem = NSMenuItem(title: "Bilgisayar Açılışında Başlat", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
@@ -124,6 +129,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     
     @objc private func checkUpdates() {
         AutoUpdater.shared.checkForUpdates(manual: true)
+    }
+    
+    @objc private func toggleAutoUpdate(_ sender: NSMenuItem) {
+        AutoUpdater.shared.isAutoUpdateEnabled.toggle()
+        sender.state = AutoUpdater.shared.isAutoUpdateEnabled ? .on : .off
     }
     
     @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {

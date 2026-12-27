@@ -68,8 +68,19 @@ mkdir -p "${APP_BUNDLE}/Contents/Resources/Sprites"
 # Binary kopyala
 cp "${BUILD_DIR}/${APP_NAME}" "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}"
 
-# Info.plist kopyala
+# Info.plist kopyala ve mevcut Git commit bilgisini göm (otomatik güncelleme için)
 cp "${RESOURCES_DIR}/Info.plist" "${APP_BUNDLE}/Contents/Info.plist"
+COMMIT_SHA=$(git -C "${SCRIPT_DIR}" rev-parse HEAD 2>/dev/null || echo "")
+COMMIT_DATE=$(git -C "${SCRIPT_DIR}" log -1 --format=%cI 2>/dev/null || echo "")
+if [ -n "${COMMIT_SHA}" ]; then
+    /usr/libexec/PlistBuddy -c "Delete :DesktopCatCommitSHA" "${APP_BUNDLE}/Contents/Info.plist" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :DesktopCatCommitSHA string ${COMMIT_SHA}" "${APP_BUNDLE}/Contents/Info.plist"
+    echo "🔖 Commit SHA gömüldü: ${COMMIT_SHA:0:7}"
+fi
+if [ -n "${COMMIT_DATE}" ]; then
+    /usr/libexec/PlistBuddy -c "Delete :DesktopCatCommitDate" "${APP_BUNDLE}/Contents/Info.plist" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :DesktopCatCommitDate string ${COMMIT_DATE}" "${APP_BUNDLE}/Contents/Info.plist"
+fi
 
 # Sprite'ları kopyala
 echo "🎨 Sprite'lar kopyalanıyor..."

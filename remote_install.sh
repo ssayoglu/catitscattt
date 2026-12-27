@@ -5,9 +5,9 @@ echo "🐱 DesktopCat İndiriliyor ve Kuruluyor..."
 TMP_DIR=$(mktemp -d)
 cd "$TMP_DIR"
 
-# Repoyu klonla
+# Repoyu hızlıca klonla (commit SHA bilgisi build.sh için korunur)
 echo "📥 GitHub'dan dosyalar çekiliyor..."
-git clone https://github.com/ssayoglu/catitscattt.git .
+git clone --depth 1 https://github.com/ssayoglu/catitscattt.git .
 
 if [ ! -f "build.sh" ]; then
     echo "❌ Hata: GitHub deposuna ulaşılamadı. Lütfen deponun Public (Herkese Açık) olduğundan emin olun."
