@@ -22,6 +22,13 @@ final class DraggableHostingView<Content: View>: NSHostingView<Content> {
     private var initialWindowOrigin: NSPoint = .zero
     private var trackingArea: NSTrackingArea?
     
+    /// Kedinin gerçek görsel alanını kapsayan etkileşim kutusu (boş şeffaf kenarlarda yanlış hover tetiklemez)
+    private var interactiveRect: NSRect {
+        let insetX = max(0, (bounds.width - 144) / 2)
+        let insetY = max(0, (bounds.height - 170) / 2)
+        return bounds.insetBy(dx: insetX, dy: insetY)
+    }
+    
     // MARK: - NSTrackingArea
     
     override func updateTrackingAreas() {
@@ -32,11 +39,10 @@ final class DraggableHostingView<Content: View>: NSHostingView<Content> {
         }
         
         let area = NSTrackingArea(
-            rect: bounds,
+            rect: interactiveRect,
             options: [
                 .mouseEnteredAndExited,
-                .activeAlways,
-                .inVisibleRect
+                .activeAlways
             ],
             owner: self,
             userInfo: nil
@@ -98,7 +104,7 @@ final class DraggableHostingView<Content: View>: NSHostingView<Content> {
     
     override func hitTest(_ point: NSPoint) -> NSView? {
         let localPoint = convert(point, from: superview)
-        if bounds.contains(localPoint) {
+        if interactiveRect.contains(localPoint) {
             return self
         }
         return nil

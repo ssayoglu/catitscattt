@@ -35,7 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
         
         menu.addItem(NSMenuItem(title: "Kediyi Uyandır", action: #selector(wakeCat), keyEquivalent: "w"))
+        menu.addItem(NSMenuItem(title: "Kediyi Yürüt", action: #selector(walkCat), keyEquivalent: "k"))
+        menu.addItem(NSMenuItem(title: "Ekranı Tırmalat", action: #selector(scratchScreen), keyEquivalent: "t"))
         menu.addItem(NSMenuItem(title: "Konumu Sıfırla", action: #selector(resetPosition), keyEquivalent: "r"))
+        
+        menu.addItem(NSMenuItem.separator())
+        
+        let wanderItem = NSMenuItem(title: "Masaüstünde Gezin (Yürüme)", action: #selector(toggleWandering), keyEquivalent: "")
+        wanderItem.state = viewModel.isWanderingEnabled ? .on : .off
+        menu.addItem(wanderItem)
         
         menu.addItem(NSMenuItem.separator())
         
@@ -79,11 +87,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         
         window.contentView = hostingView
         window.orderFrontRegardless()
+        
+        // Masaüstünde yürüme için pencere koordinat köprülerini bağla
+        viewModel.getWindowFrame = { [weak self] in
+            self?.window.frame ?? .zero
+        }
+        viewModel.getScreenVisibleFrame = { [weak self] in
+            self?.window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        }
+        viewModel.moveWindowOrigin = { [weak self] origin in
+            self?.window.setFrameOrigin(origin)
+        }
     }
     
     // MARK: - Menu Actions
     
     @objc private func wakeCat() { viewModel.onTap() }
+    
+    @objc private func walkCat() { viewModel.triggerWalkNow() }
+    
+    @objc private func scratchScreen() { viewModel.triggerScreenScratch(isManual: true) }
+    
+    @objc private func toggleWandering(_ sender: NSMenuItem) {
+        viewModel.isWanderingEnabled.toggle()
+        sender.state = viewModel.isWanderingEnabled ? .on : .off
+    }
     
     @objc private func resetPosition() {
         guard let screen = NSScreen.main else { return }
